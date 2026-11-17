@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "MovieItem": {
+      "title": "MovieItem",
+      "description": "A physical movie copy cataloged in the user's CineFile vault.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "barcode": {
+          "type": "string",
+          "description": "UPC or EAN barcode scanned or entered for the physical release."
+        },
+        "title": {
+          "type": "string",
+          "description": "Official film title."
+        },
+        "releaseYear": {
+          "type": "integer",
+          "description": "Theatrical release year."
+        },
+        "director": {
+          "type": "string",
+          "description": "Film director name(s)."
+        },
+        "runtimeMinutes": {
+          "type": "integer",
+          "description": "Runtime in minutes."
+        },
+        "mpaRating": {
+          "type": "string",
+          "description": "Content rating such as PG-13, R, PG, G."
+        },
+        "genres": {
+          "type": "array",
+          "description": "List of film genres."
+        },
+        "synopsis": {
+          "type": "string",
+          "description": "Short film plot synopsis."
+        },
+        "cast": {
+          "type": "array",
+          "description": "Principal cast names."
+        },
+        "physicalFormat": {
+          "type": "string",
+          "enum": ["4K UHD", "Blu-ray", "DVD", "Steelbook", "VHS", "Other"],
+          "description": "Physical media disc or tape format."
+        },
+        "editionNotes": {
+          "type": "string",
+          "description": "Collector edition or release label."
+        },
+        "streamingPlatforms": {
+          "type": "array",
+          "description": "Streaming or digital platforms where the film is available."
+        },
+        "userRating": {
+          "type": "number",
+          "description": "User rating from 0.0 (unrated) to 5.0 stars."
+        },
+        "watched": {
+          "type": "boolean",
+          "description": "Whether the user has watched this film."
+        },
+        "watchCount": {
+          "type": "integer",
+          "description": "Number of logged viewings."
+        },
+        "personalNotes": {
+          "type": "string",
+          "description": "User review or shelf notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cataloged (client must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (client must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "barcode",
+        "title",
+        "releaseYear",
+        "director",
+        "runtimeMinutes",
+        "mpaRating",
+        "genres",
+        "synopsis",
+        "cast",
+        "physicalFormat",
+        "editionNotes",
+        "streamingPlatforms",
+        "userRating",
+        "watched",
+        "watchCount",
+        "personalNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WatchLogEntry": {
+      "title": "WatchLogEntry",
+      "description": "A personal viewing history entry used for history tracking and AI curator recommendations.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "movieId": {
+          "type": "string",
+          "description": "Optional linked MovieItem document ID, or empty string if watched outside the physical vault."
+        },
+        "title": {
+          "type": "string",
+          "description": "Watched film title."
+        },
+        "releaseYear": {
+          "type": "integer",
+          "description": "Film release year."
+        },
+        "director": {
+          "type": "string",
+          "description": "Film director."
+        },
+        "genres": {
+          "type": "array",
+          "description": "Film genres."
+        },
+        "userRating": {
+          "type": "number",
+          "description": "Rating given during this viewing (0.0 to 5.0)."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["Physical Disc", "Streaming", "Theater", "Other"],
+          "description": "Where the film was watched."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Viewing notes or reaction."
+        },
+        "watchedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the viewing (client must submit FieldValue.serverTimestamp())."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (client must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "movieId",
+        "title",
+        "releaseYear",
+        "director",
+        "genres",
+        "userRating",
+        "source",
+        "notes",
+        "watchedAt",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/movies/{movieId}": {
+      "schema": {
+        "$ref": "#/entities/MovieItem"
+      },
+      "description": "Physical movie catalog items owned by the authenticated user."
+    },
+    "/users/{userId}/watchLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/WatchLogEntry"
+      },
+      "description": "Personal viewing history entries owned by the authenticated user."
+    }
+  }
+}

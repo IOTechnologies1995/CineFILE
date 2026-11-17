@@ -1,0 +1,6 @@
+{
+  "name": "CineFile",
+  "description": "Catalog physical movie discs via barcode scanner, explore film details and streaming availability, rate films, and get AI curator recommendations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

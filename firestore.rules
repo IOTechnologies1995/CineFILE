@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 80));
+    }
+
+    function isValidPhysicalFormat(format) {
+      return format is string &&
+             format in ['4K UHD', 'Blu-ray', 'DVD', 'Steelbook', 'VHS', 'Other'];
+    }
+
+    function isValidWatchSource(source) {
+      return source is string &&
+             source in ['Physical Disc', 'Streaming', 'Theater', 'Other'];
+    }
+
+    function isValidMovieItem(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.barcode is string && data.barcode.size() <= 64 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.releaseYear is int && data.releaseYear >= 0 && data.releaseYear <= 2100 &&
+             data.director is string && data.director.size() <= 120 &&
+             data.runtimeMinutes is int && data.runtimeMinutes >= 0 && data.runtimeMinutes <= 1000 &&
+             data.mpaRating is string && data.mpaRating.size() <= 20 &&
+             isValidStringList(data.genres, 10) &&
+             data.synopsis is string && data.synopsis.size() <= 2000 &&
+             isValidStringList(data.cast, 12) &&
+             isValidPhysicalFormat(data.physicalFormat) &&
+             data.editionNotes is string && data.editionNotes.size() <= 160 &&
+             isValidStringList(data.streamingPlatforms, 15) &&
+             data.userRating is number && data.userRating >= 0 && data.userRating <= 5 &&
+             data.watched is bool &&
+             data.watchCount is int && data.watchCount >= 0 && data.watchCount <= 10000 &&
+             data.personalNotes is string && data.personalNotes.size() <= 1000;
+    }
+
+    function isValidWatchLogEntry(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.movieId is string && data.movieId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.releaseYear is int && data.releaseYear >= 0 && data.releaseYear <= 2100 &&
+             data.director is string && data.director.size() <= 120 &&
+             isValidStringList(data.genres, 10) &&
+             data.userRating is number && data.userRating >= 0 && data.userRating <= 5 &&
+             isValidWatchSource(data.source) &&
+             data.notes is string && data.notes.size() <= 500;
+    }
+
+    match /users/{userId}/movies/{movieId} {
+      allow get: if isOwner(userId) && isValidId(movieId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(movieId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'barcode', 'title', 'releaseYear', 'director',
+                         'runtimeMinutes', 'mpaRating', 'genres', 'synopsis', 'cast',
+                         'physicalFormat', 'editionNotes', 'streamingPlatforms',
+                         'userRating', 'watched', 'watchCount', 'personalNotes',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'barcode', 'title', 'releaseYear', 'director',
+                         'runtimeMinutes', 'mpaRating', 'genres', 'synopsis', 'cast',
+                         'physicalFormat', 'editionNotes', 'streamingPlatforms',
+                         'userRating', 'watched', 'watchCount', 'personalNotes',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidMovieItem(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(movieId) &&
+                       isValidMovieItem(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'barcode', 'title', 'releaseYear', 'director', 'runtimeMinutes',
+                         'mpaRating', 'genres', 'synopsis', 'cast', 'physicalFormat',
+                         'editionNotes', 'streamingPlatforms', 'userRating', 'watched',
+                         'watchCount', 'personalNotes', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(movieId);
+    }
+
+    match /users/{userId}/watchLogs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'movieId', 'title', 'releaseYear', 'director',
+                         'genres', 'userRating', 'source', 'notes', 'watchedAt', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'movieId', 'title', 'releaseYear', 'director',
+                         'genres', 'userRating', 'source', 'notes', 'watchedAt', 'createdAt'
+                       ]) &&
+                       incoming().watchedAt is timestamp && incoming().watchedAt <= request.time &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidWatchLogEntry(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       isValidWatchLogEntry(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'userRating', 'source', 'notes', 'watchedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+  }
+}
