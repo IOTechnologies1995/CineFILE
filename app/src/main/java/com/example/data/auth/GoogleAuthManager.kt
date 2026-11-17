@@ -8,7 +8,6 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -49,10 +48,12 @@ fun attemptAutoSignIn(
         onAuthSuccess()
         return
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (e: Exception) {
-        Log.w(TAG, "default_web_client_id missing for silent sign-in", e)
+    val clientId = context.resources
+        .getIdentifier("default_web_client_id", "string", context.packageName)
+        .takeIf { it != 0 }
+        ?.let(context::getString)
+    if (clientId.isNullOrBlank()) {
+        Log.w(TAG, "default_web_client_id missing for silent sign-in")
         onUnauthenticated()
         return
     }
@@ -96,9 +97,11 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {}
 ) {
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (e: Exception) {
+    val clientId = context.resources
+        .getIdentifier("default_web_client_id", "string", context.packageName)
+        .takeIf { it != 0 }
+        ?.let(context::getString)
+    if (clientId.isNullOrBlank()) {
         onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
         return
     }
