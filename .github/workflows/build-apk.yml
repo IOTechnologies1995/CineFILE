@@ -22,18 +22,19 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Prepare debug keystore and environment
+      - name: Prepare persistent signing key and Firebase configuration
+        env:
+          APK_KEYSTORE_BASE64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
         run: |
           [ -f .env ] || cp .env.example .env || touch .env
-          if [ -s debug.keystore.base64 ]; then
-            python3 -c 'import base64, pathlib; pathlib.Path("debug.keystore").write_bytes(base64.b64decode(pathlib.Path("debug.keystore.base64").read_text().strip()))' || rm -f debug.keystore
-          fi
-          if [ ! -s debug.keystore ]; then
-            keytool -genkeypair -keystore debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          test -n "$APK_KEYSTORE_BASE64" || { echo "::error::Missing APK_KEYSTORE_BASE64 secret"; exit 1; }
+          test -n "$FIREBASE_GOOGLE_SERVICES_JSON" || { echo "::error::Missing FIREBASE_GOOGLE_SERVICES_JSON secret"; exit 1; }
+          umask 077
+          printf '%s' "$APK_KEYSTORE_BASE64" | base64 --decode > debug.keystore
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null
+          printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON" > app/google-services.json
+          python3 -c 'import json; d=json.load(open("app/google-services.json")); assert any(c["client_info"]["android_client_info"]["package_name"] == "com.aistudio.cinefile.kqxmpz" for c in d["client"]), "Firebase package mismatch"'
 
       - name: Set up Android SDK
         run: |
@@ -72,4 +73,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "alpha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" app/build/outputs/apk/debug/*.apk --target "$GITHUB_SHA" --title "${GITHUB_REPOSITORY##*/} Alpha ${GITHUB_RUN_NUMBER}" --prerelease --notes "Experimental debug APK. Signing may differ between builds."
+          gh release create "alpha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" app/build/outputs/apk/debug/*.apk --target "$GITHUB_SHA" --title "${GITHUB_REPOSITORY##*/} Alpha ${GITHUB_RUN_NUMBER}" --prerelease --notes "Experimental debug APK with persistent signing."
